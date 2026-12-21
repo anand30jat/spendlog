@@ -290,7 +290,7 @@ function parseRows(rows,src){
 /* Excel: parsed in a separate worker that is thrown away afterwards */
 function readExcel(buf){
   return new Promise((res,rej)=>{
-    let w;try{w=new Worker('lib/xlsx-worker.js')}catch(e){rej(new Error('Excel reader could not start'));return}
+    let w;try{w=new Worker('xlsx-worker.js')}catch(e){rej(new Error('Excel reader could not start'));return}
     const t=setTimeout(()=>{w.terminate();rej(new Error('That file took too long to read'))},25000);
     w.onmessage=e=>{clearTimeout(t);w.terminate();e.data&&e.data.ok?res(e.data.rows):rej(new Error(e.data&&e.data.error==='locked'?'This Excel file is password-protected. Open it, remove the password (or save as CSV), then import again.':'Could not read that Excel file'))};
     w.onerror=()=>{clearTimeout(t);w.terminate();rej(new Error('Could not read that Excel file'))};
@@ -301,7 +301,7 @@ function readExcel(buf){
 /* PDF: text is pulled out with pdf.js (no scripts, no fonts, no eval) and rebuilt into table rows */
 let pdfjsP=null;
 function loadPdfjs(){
-  if(!pdfjsP)pdfjsP=import('./lib/pdf.min.js').then(m=>{m.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.js',location.href).href;return m}).catch(e=>{pdfjsP=null;const x=new Error('The PDF reader could not start on this phone ('+(e&&e.message||e)+')');x.name='LoaderError';throw x});
+  if(!pdfjsP)pdfjsP=import('./pdf.min.js').then(m=>{m.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',location.href).href;return m}).catch(e=>{pdfjsP=null;const x=new Error('The PDF reader could not start on this device ('+(e&&e.message||e)+')');x.name='LoaderError';throw x});
   return pdfjsP;
 }
 let pdfInline=false;
@@ -311,7 +311,7 @@ async function openPdf(pdfjs,buf,password){
   catch(e){
     if(!e||e.name==='PasswordException'||e.name==='InvalidPDFException'||pdfInline)throw e;
     /* the background worker failed: run the reader directly on the page instead */
-    try{await import('./lib/pdf.worker.min.js');pdfInline=true}catch(e2){throw e}
+    try{await import('./pdf.worker.min.js');pdfInline=true}catch(e2){throw e}
     return await pdfjs.getDocument(opts()).promise;
   }
 }
@@ -830,7 +830,7 @@ async function tryPdf(buf,pw,name){
     const ios=(navigator.userAgent.match(/OS (\d+)_(\d+)/)||[]),iosV=ios[1]?ios[1]+'.'+ios[2]:'';
     const why=err&&err.name==='InvalidPDFException'?'The file looks damaged or isn\'t a real PDF. Try downloading the statement again.'
       :iosV&&+ios[1]<16?`Your iPhone is on iOS ${iosV}. Reading PDFs needs iOS 16 or later - update in Settings → General → Software Update, or import the Excel/CSV version of the statement instead.`
-      :'Something on this phone stopped the PDF reader. Import the Excel or CSV version of the statement for now, and send the details below to get it fixed.';
+      :'Something on this device stopped the PDF reader. Import the Excel or CSV version of the statement for now, and send the details below to get it fixed.';
     fileMsg(`<div class="alert bad small" style="margin-top:10px"><b>Couldn't read that PDF.</b> ${esc(why)}<div class="mute" style="margin-top:6px;font-size:11.5px;word-break:break-word">Details: ${esc((err&&err.name||'Error')+': '+String(err&&err.message||err).slice(0,180))}${iosV?' · iOS '+esc(iosV):''}</div></div>`);
   }
 }
